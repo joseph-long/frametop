@@ -735,6 +735,16 @@ class Backend(QObject):
         self._setBar("GRAB_BAR_HAPTICS", "1" if on else "0")
 
     @Property(bool, notify=changed)
+    def carryFacing(self):
+        """A controller carrying a screen by its bar keeps it facing you (SCREEN_CARRY_FACING=1); else
+        it carries it rigidly. Hand rays always keep it facing you, the 3D mouse never does."""
+        return ft_layout.read_conf().get("SCREEN_CARRY_FACING", "0") == "1"
+
+    @Slot(bool)
+    def setCarryFacing(self, on):
+        self._setBar("SCREEN_CARRY_FACING", "1" if on else "0")
+
+    @Property(bool, notify=changed)
     def grabBarPreview(self):
         return ft_layout.read_conf().get("GRAB_BAR_PREVIEW", "0") == "1"
 
