@@ -1,6 +1,7 @@
 """Display Settings' head pin mode (SCREEN_PIN_LEVEL 0, 1 or 2; 2 is the walking pin): read
 from frametop.conf, written there, and sent to ft-screens live, and its two switches on Visibility &
-pins (Turn with you, but stay level; Follow walking only). And the per-screen pin, to the
+pins (Turn with you, but stay level; Follow walking only). The wrist pin sweep's switch
+(SCREEN_WRIST_PIN), the same way. And the per-screen pin, to the
 dashboard too. HOME is a temp folder and the ask
 to ft-screens is recorded, not sent. Needs PySide6 (the image's python3).
 
@@ -71,6 +72,18 @@ class PinMode(unittest.TestCase):
             f.write("SCREEN_PIN_LEVEL=junk\n")
         self.assertEqual(self.b.pinMode, 0)
 
+    def test_wrist_pin_gesture_on_by_default(self):
+        self.assertTrue(self.b.wristPinGesture)
+
+    def test_wrist_pin_gesture_written_and_sent(self):
+        for on, value in ((False, "0"), (True, "1")):
+            with self.subTest(on=on):
+                self.b.setWristPinGesture(on)
+                self.assertIn(f"SCREEN_WRIST_PIN={value}", self.conf())
+                self.assertEqual(self.b.wristPinGesture, on)
+                self.assertEqual(self.asked[-1], f"handsetting SCREEN_WRIST_PIN {value}")
+        self.assertIn("# mine", self.conf())
+
     def test_not_sent_without_ft_screens(self):
         self.b._running = False
         self.b.setPinMode(2)
@@ -117,6 +130,13 @@ class Switches(unittest.TestCase):
                 b.setPinMode(mode)
                 settle()
                 self.assertEqual((level.property("checked"), walk.property("checked"), walk.property("enabled")), want)
+        wrist = window.findChild(QObject, "wristPinSwitch")
+        self.assertIsNotNone(wrist)
+        for on in (False, True):
+            with self.subTest(wrist=on):
+                b.setWristPinGesture(on)
+                settle()
+                self.assertEqual(wrist.property("checked"), on)
         for root in engine.rootObjects():
             root.close()
 

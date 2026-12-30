@@ -1138,6 +1138,10 @@ Item {
                             }
                         }
                     }
+                    // Settings for every screen's pins, under their own heading so they don't read as the
+                    // last screen's row above
+                    Kirigami.Separator { Kirigami.FormData.isSection: true; Kirigami.FormData.label: "All screens" }
+
                     // SCREEN_PIN_LEVEL as two switches (user, 2026-12-11: "a display set to follow your head
                     // spins around with your view but doesn't go up and down"): Stay level is 1, and Walking
                     // only under it is 2; both off is 0, locked to the view like a HUD.
@@ -1184,6 +1188,25 @@ Item {
                     }
                     Controls.Label {
                         text: "Reduce vibration on screens pinned to your head. Higher values soften small movements but add delay."
+                        wrapMode: Text.Wrap
+                        opacity: 0.7
+                        Layout.maximumWidth: Kirigami.Units.gridUnit * 26
+                    }
+                    // SCREEN_WRIST_PIN: the sweep across the other controller that pins a carried screen to it
+                    Controls.Switch {
+                        objectName: "wristPinSwitch"
+                        Kirigami.FormData.label: "Pin by sweeping:"
+                        text: "Sweep across a controller to pin a screen to that wrist"
+                        checked: backend.wristPinGesture
+                        onToggled: {
+                            backend.setWristPinGesture(checked)
+                            checked = Qt.binding(() => backend.wristPinGesture)
+                        }
+                    }
+                    Controls.Label {
+                        text: backend.wristPinGesture
+                              ? "While you carry a screen by its bar, sweeping its laser across your other controller pins it to that wrist."
+                              : "Sweeping across a controller does nothing. Pin screens to a wrist with the choices above instead."
                         wrapMode: Text.Wrap
                         opacity: 0.7
                         Layout.maximumWidth: Kirigami.Units.gridUnit * 26
@@ -1469,7 +1492,8 @@ Item {
                     text: "Pin to a wrist: Grab a screen by its bar and sweep your controller laser across your other "
                           + "controller's ring until the bar turns blue. Position the screen where you want it and release — "
                           + "it will stay attached to that wrist and appear whenever you turn it toward you. Sweep across "
-                          + "the ring again to unpin.\n\n"
+                          + "the ring again to unpin. Turn off Pin by sweeping above if this happens when you don't want it; "
+                          + "the choices above still pin screens to a wrist.\n\n"
                           + "Pin to your head: Choose On your head above to keep a screen moving with you (turn on "
                           + "Turn with you, but stay level above to keep it from moving up and down). Position the screen first, then "
                           + "pin it. Saved profiles remember your pins.\n\n"

@@ -958,6 +958,21 @@ class Backend(QObject):
             self._ask_screens(f"handsetting SCREEN_PIN_LEVEL {mode}")
         self.changed.emit()
 
+    # --- the wrist pin gesture (SCREEN_WRIST_PIN; ft-screens takes it live, "handsetting") ---
+    # On: carrying a screen by its bar and sweeping the laser across the other controller pins it
+    # to that wrist. Off: the sweep does nothing; pins set here or from the bar's menu still work.
+    @Property(bool, notify=changed)
+    def wristPinGesture(self):
+        return ft_layout.read_conf().get("SCREEN_WRIST_PIN", "1") != "0"
+
+    @Slot(bool)
+    def setWristPinGesture(self, on):
+        value = "1" if on else "0"
+        write_conf_value("SCREEN_WRIST_PIN", value)
+        if self._running and ft_layout.backend() == "screens":
+            self._ask_screens(f"handsetting SCREEN_WRIST_PIN {value}")
+        self.changed.emit()
+
     @Slot(str, str)
     def pin(self, which, where):
         """Pin screen `which` (1-based, or "all") to "left", "right", "head", or "dashboard" (the

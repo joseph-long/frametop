@@ -1920,8 +1920,14 @@ double LaserDistance(const Screen &s, const Mat &d, const Mat &p, vr::TrackedDev
     return SegmentClosest(pt, a, b, q);
 }
 
+// SCREEN_WRIST_PIN=0: sweeping a carried screen's laser across the other controller doesn't pin it
+// there, and no rings or dots show. Pins from the bar's menu, Frametop Settings or ft-layout still work,
+// and a screen already on a wrist goes back to it when let go.
+bool g_wristPin = true;
+
 // The hand controller (not the carrying device) whose ring the laser is in, or kNone.
 vr::TrackedDeviceIndex_t WristOnLaser(const Screen &s, const Mat &d, const Mat &p) {
+    if (!g_wristPin) return kNone;
     for (vr::TrackedDeviceIndex_t i = 1; i < vr::k_unMaxTrackedDeviceCount; ++i) {
         double q[3];
         if (i != s.dragDevice && IsHandController(i) && LaserDistance(s, d, p, i, q) <= kWristZone) return i;
@@ -2323,7 +2329,7 @@ void UpdateGuides() {
             carried = &s;
             break;
         }
-    if (!carried || !DevicePose(vr::k_unTrackedDeviceIndex_Hmd, &head)) {
+    if (!carried || !g_wristPin || !DevicePose(vr::k_unTrackedDeviceIndex_Hmd, &head)) {
         for (auto &[dev, g] : g_guides) g.ring.Show(false), g.dot.Show(false);
         return;
     }
@@ -5815,6 +5821,7 @@ bool SetHandSetting(const char *key, bool on) {
     else if (n == "HANDS_PALM_MENU") g_palm.params().on = on;
     else if (n == "SCREEN_SPIN_BRING") g_susanBring = on;
     else if (n == "SCREEN_FRONT_AWAY") g_frontAway = on;
+    else if (n == "SCREEN_WRIST_PIN") g_wristPin = on;
     else if (n == "DASH_TILE_STAY") SetTileStayDefault(on);   // (each anchored panel not set the other way)
     else if (n == "DASH_TILE_STAY_THEATER") SetTileStayTheater(on);
     else if (n == "DASH_TILE_LOOK") SetTileLookFocus(on);
@@ -6287,6 +6294,7 @@ bool ft_vr_init(void) {
     g_wideCurveMaxArc = g_frontRead.maxWideW * M_PI / 180;
     num("SCREEN_FRONT_KEEP_MS", g_frontKeepMs, 0, 600000);   // this much use keeps it in the slot when you look away
     g_frontAway = handcut::Setting("SCREEN_FRONT_AWAY", "0") != "0";   // turned away from, it goes home
+    g_wristPin = handcut::Setting("SCREEN_WRIST_PIN", "1") != "0";   // a laser swept across a controller pins to it
     {   // SCREEN_UI_SCALE="104=2 103=1.5": a remote display's own UI scale (its OS's), for its readable size
         std::istringstream in(handcut::Setting("SCREEN_UI_SCALE", ""));
         std::string kv;
