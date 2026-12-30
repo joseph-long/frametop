@@ -71,6 +71,17 @@ class GrabBar(unittest.TestCase):
         self.assertEqual(self.asked[-1], "handsetting GRAB_BAR_HAPTICS 1")
         self.assertIn("backend.setGrabBarHaptics(checked)", PAGES.read_text())
 
+    def test_carry_facing(self):
+        self.assertFalse(self.b.carryFacing)   # controllers carry rigidly unless set
+        self.b.setCarryFacing(True)
+        self.assertTrue(self.b.carryFacing)
+        self.assertIn("SCREEN_CARRY_FACING=1", Path(fds.CONF_PATH).read_text())
+        self.assertEqual(self.asked[-1], "handsetting SCREEN_CARRY_FACING 1")
+        self.b.setCarryFacing(False)
+        self.assertFalse(self.b.carryFacing)
+        self.assertEqual(self.asked[-1], "handsetting SCREEN_CARRY_FACING 0")
+        self.assertIn("backend.setCarryFacing(checked)", PAGES.read_text())
+
     def test_bars_inside_or_outside_the_edge(self):
         self.assertFalse(self.b.grabBarInside)   # outside unless set
         self.b.setGrabBarInside(True)

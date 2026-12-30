@@ -19,6 +19,7 @@ GRAB_BAR_INSIDE=0         # drag bars sit past their panels' edges | 1 = inside 
 GRAB_BAR_PADDING_X=2      # drag bars: centimetres added to EACH left/right edge, 0..50; Frametop Settings > Grab bars & corners, applies live
 GRAB_BAR_PADDING_Y=2      # centimetres added to EACH top/bottom edge, 0..50; 0 is the original target, no multipliers
 GRAB_BAR_PREVIEW=0         # show the draggable rectangle whenever its bar is visible
+SCREEN_CARRY_FACING=0      # a controller carrying a screen by its bar: 1 = it keeps facing you (at the angle it had when grabbed) as you move it up, down or around you | 0 = it's carried rigidly, as if on a stick from the controller, so swinging it tilts it. Hand rays always keep it facing you; the 3D mouse always carries it rigidly (its right-drag tilts) (Frametop Settings, Grab bars & corners: Carrying with a controller; switched live)
 GRAB_BAR_HAPTICS=1         # short hover-entry buzz, only the physical controller whose laser enters the move bar
 GRAB_BAR_PREVIEW_ALWAYS=0  # keep bars and their zones visible while their panels are visible; other buttons still fade (never through pause or hidden panels)
 GRAB_BAR_PREVIEW_COLOR='#66bbff' # zone fill, #RRGGBB (quoted for the config grammar)

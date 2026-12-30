@@ -3,7 +3,8 @@
 // turned into ft_events for the compositor, and the panels' own handling:
 //   - a grab bar under each screen: press it with any laser (a controller, or the 3D
 //     mouse's virtual controller) and the screen follows that device rigidly until the
-//     release, so the 3D mouse's tilt (right button while dragging) turns it; scrolling
+//     release (SCREEN_CARRY_FACING=1: a controller keeps it facing you, StartDrag), so the 3D
+//     mouse's tilt (right button while dragging) turns it; scrolling
 //     while dragging pushes it away or pulls it closer (along the line from the head).
 //   - a tap on the bar (BarTap) opens its menu (vrbarmenu.cpp, panelmenu.h). Curved bends the screen
 //     into a cylinder around you (its radius: your distance to it), or flat again. Rotate, held, rolls it
@@ -1943,6 +1944,10 @@ void BeginResizeFacing(Screen &s, const Mat &p) {
 }
 
 bool HandRay(uint32_t d);
+// SCREEN_CARRY_FACING=1: a controller carrying a screen by its bar keeps it facing you, at the angle it had
+// to you when grabbed, the way a hand ray does (which turns it square to you). Off, a controller carries it
+// rigidly. The 3D mouse always does: its right-drag is how it tilts a screen.
+bool g_carryFacing = false;
 void StartDrag(Screen &s, Drag mode, vr::TrackedDeviceIndex_t dev) {
     if (mode == Drag::Resize && (s.glueTo >= 0 || s.sizeLocked)) return;
     if (s.layoutHeld) return;   // (Move All Windows has it till it's let go: another laser on its corner or bar)
@@ -1964,9 +1969,14 @@ void StartDrag(Screen &s, Drag mode, vr::TrackedDeviceIndex_t dev) {
     else s.resizeFacing = false;
     // A hand ray carrying it by the bar keeps it facing you (user, 2026-10-13: "the display should remain
     // centered facing the user since we have no way to tilt displays up and down without grabbing them"):
-    // the ray places it, the wrist doesn't turn it. Controllers and the mouse carry it rigidly.
-    s.dragFacing = mode == Drag::Move && HandRay(dev);
+    // the ray places it, the wrist doesn't turn it. Controllers carry it rigidly unless SCREEN_CARRY_FACING
+    // (user, 2026-12-30: dragged down, it "tilted away from me, which I didn't expect"), keeping the angle
+    // it had to you; the mouse always carries it rigidly.
+    Mat head;
+    const bool hand = HandRay(dev);
+    s.dragFacing = mode == Drag::Move && (hand || (g_carryFacing && IsHandController(dev)));
     s.dragTurn = Identity(), s.turning = false;
+    if (s.dragFacing && !hand && DevicePose(vr::k_unTrackedDeviceIndex_Hmd, &head)) s.dragTurn = FacingTurn(p, head);
     s.dragRel = Mul(Inverse(d), p);
     // Already in a ring when grabbed: that doesn't count as crossing it.
     s.onWrist = mode == Drag::Move ? WristOnLaser(s, d, p) : kNone;
@@ -5822,6 +5832,7 @@ bool SetHandSetting(const char *key, bool on) {
     else if (n == "SCREEN_SPIN_BRING") g_susanBring = on;
     else if (n == "SCREEN_FRONT_AWAY") g_frontAway = on;
     else if (n == "SCREEN_WRIST_PIN") g_wristPin = on;
+    else if (n == "SCREEN_CARRY_FACING") g_carryFacing = on;   // (the next carry: one under way keeps its own)
     else if (n == "DASH_TILE_STAY") SetTileStayDefault(on);   // (each anchored panel not set the other way)
     else if (n == "DASH_TILE_STAY_THEATER") SetTileStayTheater(on);
     else if (n == "DASH_TILE_LOOK") SetTileLookFocus(on);
@@ -6295,6 +6306,7 @@ bool ft_vr_init(void) {
     num("SCREEN_FRONT_KEEP_MS", g_frontKeepMs, 0, 600000);   // this much use keeps it in the slot when you look away
     g_frontAway = handcut::Setting("SCREEN_FRONT_AWAY", "0") != "0";   // turned away from, it goes home
     g_wristPin = handcut::Setting("SCREEN_WRIST_PIN", "1") != "0";   // a laser swept across a controller pins to it
+    g_carryFacing = handcut::Setting("SCREEN_CARRY_FACING", "0") == "1";   // a controller's carry keeps facing you
     {   // SCREEN_UI_SCALE="104=2 103=1.5": a remote display's own UI scale (its OS's), for its readable size
         std::istringstream in(handcut::Setting("SCREEN_UI_SCALE", ""));
         std::string kv;

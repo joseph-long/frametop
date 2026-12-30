@@ -56,6 +56,25 @@ Kirigami.ScrollablePage {
             text: "Added to each side (for example, 2 cm expands the target by 4 cm total; 0 cm matches "
                   + "the visible bar). Nearby bar buttons automatically shift aside to avoid overlapping."
         }
+        // SCREEN_CARRY_FACING: a controller's carry keeps the screen facing you (hand rays always do)
+        Controls.Switch {
+            objectName: "carryFacingSwitch"
+            Kirigami.FormData.label: "Carrying with a controller:"
+            text: "Keep the screen facing me"
+            checked: backend.carryFacing
+            onToggled: {
+                backend.setCarryFacing(checked)
+                checked = Qt.binding(() => backend.carryFacing)
+            }
+        }
+        Controls.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            text: backend.carryFacing
+                  ? "Moving a screen up, down or around you turns it to keep facing you, at the angle it had when you grabbed it."
+                  : "The screen moves as if held on a stick from your controller: swinging it up or down tilts it."
+        }
         Controls.Switch {
             Kirigami.FormData.label: "Haptic feedback:"
             text: "Vibrate controller when aiming at a grab bar"
