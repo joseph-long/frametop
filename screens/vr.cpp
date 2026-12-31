@@ -4587,6 +4587,26 @@ void SettleForReset() {
     g_frontDist.clear();
 }
 
+// SteamVR recentred (holding the Steam button): the layout's reset too, with no countdown (holding the button
+// was the facing forward), so the main screen is in front of you (user, 2026-12-30: "After recentering with
+// SteamVR, if Frametop is open, I want to have *something* centered in my FOV"). SteamVR's recenter moves
+// standing to your head, and the panels live in standing, so they come along, but as they were round where
+// standing was: one off to a side or high up stays there. SCREEN_RECENTER_FOLLOW=0: only SteamVR's. Not while
+// paused for a VR game (the game's recenter), and once for the events of one recenter.
+bool g_recenterFollow = true;
+int64_t g_recenterFollowMs = 0;
+constexpr int64_t kRecenterOnceMs = 2000;
+void FollowRecenter() {
+    if (!g_recenterFollow) return;
+    if (g_paused) return (void)std::printf("SteamVR recentred: the layout stays (paused for a VR game)\n");
+    const int64_t now = NowMs();
+    if (now - g_recenterFollowMs < kRecenterOnceMs) return;
+    g_recenterFollowMs = now;
+    std::printf("SteamVR recentred: resetting the layout round you (SCREEN_RECENTER_FOLLOW)\n");
+    HideResetAsk();
+    RunLayout(std::vector<std::string>{"reset", "--now"});
+}
+
 void DoReset(int panel, const char *how) {
     if (panel >= 0) std::printf("screen %d: reset the layout (%s)\n", panel + 1, how);
     else std::printf("reset the layout (%s)\n", how);
@@ -5815,6 +5835,7 @@ bool SetHandSetting(const char *key, bool on) {
     else if (n == "HANDS_PALM_MENU") g_palm.params().on = on;
     else if (n == "SCREEN_SPIN_BRING") g_susanBring = on;
     else if (n == "SCREEN_FRONT_AWAY") g_frontAway = on;
+    else if (n == "SCREEN_RECENTER_FOLLOW") g_recenterFollow = on;
     else if (n == "DASH_TILE_STAY") SetTileStayDefault(on);   // (each anchored panel not set the other way)
     else if (n == "DASH_TILE_STAY_THEATER") SetTileStayTheater(on);
     else if (n == "DASH_TILE_LOOK") SetTileLookFocus(on);
@@ -6214,6 +6235,7 @@ bool ft_vr_init(void) {
     g_susanBring = handcut::Setting("SCREEN_SPIN_BRING", "1") != "0";
     g_pinMode = levelpin::ModeOf(handcut::Setting("SCREEN_PIN_LEVEL", "0").c_str());   // head pins: 1 level, 2 walking   // the lazy susan brings panels (0: the room turns)
     num("SCREEN_PIN_SMOOTH_MS", g_pinSmoothMs, 0, 150);
+    num("SCREEN_RESET_FILL", g_resetFill, 30, 95);   // a reset: the main screen fills this % of the view
     num("FLOAT_DOCK_DISTANCE", g_floatDockDistance, 0, 1);   // a floating window carried this near a screen docks onto it
     // the dashboard tiles (dashtiles.h, tiling.h): where their band and sphere are, and whether a panel
     // anchored stays shown with the dashboard closed
@@ -6287,6 +6309,7 @@ bool ft_vr_init(void) {
     g_wideCurveMaxArc = g_frontRead.maxWideW * M_PI / 180;
     num("SCREEN_FRONT_KEEP_MS", g_frontKeepMs, 0, 600000);   // this much use keeps it in the slot when you look away
     g_frontAway = handcut::Setting("SCREEN_FRONT_AWAY", "0") != "0";   // turned away from, it goes home
+    g_recenterFollow = handcut::Setting("SCREEN_RECENTER_FOLLOW", "1") != "0";   // SteamVR's recenter resets the layout too
     {   // SCREEN_UI_SCALE="104=2 103=1.5": a remote display's own UI scale (its OS's), for its readable size
         std::istringstream in(handcut::Setting("SCREEN_UI_SCALE", ""));
         std::string kv;
@@ -7371,6 +7394,7 @@ void ft_vr_poll(void (*handle)(const struct ft_event *, void *), void *data) {
     bool standingEvent = false;
     while (vr::VRSystem()->PollNextEvent(&ev, sizeof ev)) {
         standingEvent |= g_track.Event(ev.eventType);
+        if (ev.eventType == vr::VREvent_StandingZeroPoseReset) FollowRecenter();
         if (ev.eventType == vr::VREvent_Quit) {
             ft_event e{};
             e.type = FT_QUIT;
@@ -7545,6 +7569,14 @@ void HelperWordCommand(vrcmd::Verb verb, vrcmd::Cmd &parsed, const char *cmd, ch
             if (!valid) return (void)std::snprintf(reply, size, "error invalid resize-corner setting");
             ++g_resizeVersion;
             for (auto &[i, screen] : g_screens) PlaceChrome(screen);
+            std::snprintf(reply, size, "ok %s %s", key, word);
+            return;
+        }
+        if (!std::strcmp(key, "SCREEN_RESET_FILL")) {   // (Frametop Settings, Layout & profiles: the next reset)
+            double value;
+            if (!ft_conf_number(word, &value) || value < 30 || value > 95)
+                return (void)std::snprintf(reply, size, "error handsetting SCREEN_RESET_FILL 30-95");
+            g_resetFill = value;
             std::snprintf(reply, size, "ok %s %s", key, word);
             return;
         }

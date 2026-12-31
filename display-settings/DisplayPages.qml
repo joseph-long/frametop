@@ -729,6 +729,35 @@ Item {
                         Controls.ToolTip.text: "The desktop starts in this profile: its screens, and its apps open. Each profile also has its own entry in SteamVR's Launch a program list"
                         Controls.ToolTip.visible: hovered
                     }
+                    // SCREEN_RECENTER_FOLLOW: SteamVR's recenter (the Steam button held) resets the layout too
+                    Controls.Switch {
+                        objectName: "recenterFollowSwitch"
+                        Kirigami.FormData.label: "SteamVR recenter:"
+                        text: "Bring the screens in front of me too"
+                        checked: backend.recenterFollow
+                        onToggled: {
+                            backend.setRecenterFollow(checked)
+                            checked = Qt.binding(() => backend.recenterFollow)
+                        }
+                        Controls.ToolTip.text: backend.recenterFollow
+                            ? "Holding the Steam button to recenter also resets the layout, like Meta+Shift+R without its countdown: the main screen comes in front of you."
+                            : "Holding the Steam button recenters SteamVR only: the screens keep where they were around its old centre."
+                        Controls.ToolTip.visible: hovered
+                    }
+                    // SCREEN_RESET_FILL: a reset (either kind) puts the main screen where it fills this much of the view
+                    RowLayout {
+                        Kirigami.FormData.label: "After a reset:"
+                        Controls.Slider {
+                            id: resetFill
+                            objectName: "resetFillSlider"
+                            Accessible.name: "Main screen fills"
+                            from: 30; to: 95; stepSize: 5
+                            value: backend.resetFill
+                            Layout.preferredWidth: Kirigami.Units.gridUnit * 12
+                            onMoved: backend.setResetFill(value)
+                        }
+                        Controls.Label { text: "main screen fills " + Math.round(resetFill.value) + "% of view" }
+                    }
                 }
 
                 // Preview (backend.preview): while the desktop runs, every screen, floating window and

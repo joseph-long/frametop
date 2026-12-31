@@ -80,10 +80,14 @@ is top left, then left to right.
 Usage (on the Frame host; Frametop Settings calls it too):
   ft-layout apply [--wait SECONDS]   arrange every screen; --wait is for desktop start:
                                      wait for the screens, skip if "auto" is off
-  ft-layout reset                    recenter after the 3-second countdown (Meta+Shift+R,
-                                     screen reset button, or mapped button). With ft-screens,
-                                     everything in the room moves in one piece, each panel
-                                     where you have it among the others; Keep in View ends;
+  ft-layout reset [--now]            recenter after the 3-second countdown (Meta+Shift+R,
+                                     screen reset button, or mapped button; --now: none, as
+                                     when SteamVR recentred). With ft-screens, everything
+                                     in the room moves in one piece, each panel where you
+                                     have it among the others, up or down so their mean
+                                     height is at your eyes, out so the main screen fills
+                                     SCREEN_RESET_FILL of the view, each facing you; Keep in
+                                     View ends;
                                      apps and streams stay.
                                      apply or use NAME puts each panel back in its layout.
   ft-layout capture                  save the current arrangement as the custom layout: each
@@ -2541,8 +2545,11 @@ def main(argv):
                 except BlockingIOError:
                     log("a delayed reset is already running")
                     return 1
-                log("resetting the layout in 3 seconds; look straight ahead")
-                reset_countdown()
+                if "--now" in argv[2:]:  # (SteamVR recentred: holding its button was the facing forward)
+                    log("resetting the layout now (SteamVR recentred)")
+                else:
+                    log("resetting the layout in 3 seconds; look straight ahead")
+                    reset_countdown()
                 if backend() == "screens":
                     with open(LOCK_PATH, "w") as layout_lock:
                         try:

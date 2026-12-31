@@ -1,5 +1,5 @@
 // The quick reset's rules (screens/recentre.h): one level step for the whole room, the lead where the
-// layout has it round you, as far and as high as it was.
+// layout has it round you, as far as it was, and their mean height at your eyes (Lift).
 #include "../recentre.h"
 
 #include <cstdio>
@@ -102,6 +102,40 @@ int main() {
         const M s = Step(lead(above, was, 0), now, {above});
         check("a main screen straight above: its front faces you", near(std::remainder(recentre::YawOf(Mul(s, above)) - recentre::YawOf(now), 2 * M_PI), 0) &&
               near(Mul(s, above).m[1][3], now.m[1][3] + 1.0));
+    }
+    {   // up or down so what you see is, on average, at your eyes (Lift)
+        const M eye = Level<M>(0, 1.65, 0, 0);
+        const M high = around(eye, 0, 1.33, 0.8), low = around(eye, 40, 2, -0.2);
+        const double lift = recentre::Lift(std::vector<M>{high, low}, eye);
+        check("two panels 0.8 m over and 0.2 m under the eyes: all of it 0.3 m down", near(lift, -0.3));
+        check("...their mean at the eyes, each as far over or under the other as before",
+              near((high.m[1][3] + low.m[1][3]) / 2 + lift, 1.65) && near((high.m[1][3] + lift) - (low.m[1][3] + lift), 1.0));
+        check("one panel: at the eyes", near(recentre::Lift(std::vector<M>{high}, eye), -0.8));
+        check("none seen: nothing moves", recentre::Lift(std::vector<M>{}, eye) == 0);
+        // brought down, each panel faces your eyes, upright, however it was turned
+        const M level = around(eye, 0, 1.33);
+        check("one that faced you from above faces you at eye level", same(recentre::Raise(high, 0, -0.8, 0, eye), level));
+        check("one nearly edge-on to you, turned and rolled: faces you", same(recentre::Raise(Mul(high, PanelPose<M>(0, 0, 0, 30, 64, 15)), 0, -0.8, 0, eye), level));
+        check("...even when nothing moves it", same(recentre::Raise(Mul(level, PanelPose<M>(0, 0, 0, -20, 25, 0)), 0, 0, 0, eye), level));
+        check("off to a side and low: its front points at your eyes", same(recentre::Raise(low, 0, 0.3, 0, eye), around(eye, 40, 2, 0.1)));
+    }
+    {   // how far: the lead fills a share of the view, whichever of its width and height gets there first (FitDistance, Push)
+        const double h100 = 100 * kDeg, v90 = 90 * kDeg;
+        const double wide = recentre::FitDistance(2.4, 1.35, h100, v90, 0.9);
+        check("a 16:9 screen in a 100 x 90 degree view: its width fills 90 degrees", near(wide, 1.2 / std::tan(45 * kDeg)));
+        const double tall = recentre::FitDistance(0.6, 1.2, h100, v90, 0.9);
+        check("a portrait one: its height fills 81 degrees", near(tall, 0.6 / std::tan(40.5 * kDeg)));
+        check("twice as big: twice as far", near(recentre::FitDistance(4.8, 2.7, h100, v90, 0.9), 2 * wide));
+        check("by default, 60%: further than 90% would put it", near(recentre::FitDistance(2.4, 1.35, h100, v90), 1.2 / std::tan(30 * kDeg)) && recentre::FitDistance(2.4, 1.35, h100, v90) > wide);
+        const M eye = Level<M>(0, 1.65, 0, 0.3);
+        double dx, dz;
+        const M near_ = around(eye, 10, 0.1);   // a few centimetres from your face
+        recentre::Push(around(eye, 10, 0.4), eye, 1.5, &dx, &dz);
+        const M pushed = recentre::Raise(around(eye, 10, 0.4), dx, 0, dz, eye);
+        check("a screen inches from your face goes out to the distance, the same way round", same(pushed, around(eye, 10, 1.5)));
+        recentre::Push(near_, eye, 1.5, &dx, &dz);
+        check("right in front of your eyes, no way to tell which way: straight ahead",
+              same(recentre::Raise(near_, dx, 0, dz, eye), around(eye, 0, 1.5)));
     }
     std::printf(failed ? "%d failed\n" : "all passed\n", failed);
     return failed ? 1 : 0;

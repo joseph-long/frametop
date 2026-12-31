@@ -116,8 +116,8 @@ class Harness:
             return "ok"
         raise AssertionError("Reset sent something other than the one move: " + command)  # (a place, a pin)
 
-    def run(self):
-        return self.m.main(["ft-layout", "reset"])
+    def run(self, *more):
+        return self.m.main(["ft-layout", "reset", *more])
 
     def moves(self):
         return [e[1] for e in self.events if e[0] == "ask" and e[1].startswith("recentre")]
@@ -172,6 +172,15 @@ class GeometryResetReview(unittest.TestCase):
         asks = [e[1] for e in h.events if e[0] == "ask"]
         self.assertEqual(asks[:4], ["concealed", "get 1", "recentre 1 0.00", "tiles recentre"])
         self.assertIn(("anchor", (10.0, 20.0, 30.0), 90.0), h.events)
+
+    def test_now_skips_the_countdown(self):
+        # (SteamVR recentred and ft-screens follows it: holding the Steam button was the facing forward)
+        h = Harness(self.lock)
+        started = h.now
+        self.assertEqual(h.run("--now"), 0)
+        self.assertNotIn(("helper_start",), h.events)
+        self.assertEqual(h.now, started)  # (no wait at all)
+        self.assertEqual(h.moves(), ["recentre 1 0.00"])
 
     def test_countdown_failures_and_fast_success_preserve_three_second_minimum(self):
         scenarios = [(.25, None, 0, 2.75), (0, FileNotFoundError("missing"), 0, 3),

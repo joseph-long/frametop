@@ -156,7 +156,7 @@ class App(unittest.TestCase):
         # The words on a page find it too, with the line they're on under its title; a plural finds
         # the singular (user, 2026-12-09: "if the setting text contains steam anywhere, searching
         # steam would filter the left bar").
-        for text, expect in (("steam", ["visibility", "steam", "power"]), ("align steam bar", ["visibility"]),
+        for text, expect in (("steam", ["visibility", "steam", "power", "layout"]), ("align steam bar", ["visibility"]),
                              ("grab paddings", ["handles"])):
             with self.subTest(text=text):
                 search.setProperty("text", text)
@@ -165,8 +165,9 @@ class App(unittest.TestCase):
                 for name in expect:
                     self.assertIn(name, found)
                 self.assertNotIn("remote-access", found)
-                if text == "steam":   # only in their status lines and closed groups (user: "not search hidden text")
-                    for name in ("ignore", "bluetooth", "gaze", "layout"):
+                if text == "steam":   # only in their status lines and closed groups (user: "not search hidden text");
+                    # layout's own Steam is its SteamVR recenter switch, a line it shows
+                    for name in ("ignore", "bluetooth", "gaze"):
                         self.assertNotIn(name, found)
         search.setProperty("text", "align steam bar")
         w.spin(0.05)
