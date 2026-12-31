@@ -4,11 +4,13 @@
 // the way up and moved, nothing of it nearer to or further from the rest. The step takes where your head was
 // when the lead (your main screen) was last placed, facing so that the lead is where the layout has it round
 // you, to where your head is now: so the lead is straight ahead again (or where its layout has it), as far
-// and as high as you had it.
+// as you had it; then all of it up or down so the panels you see are, on average, at your eyes (Lift), and
+// toward you or away so the lead fills SCREEN_RESET_FILL of your view (FitDistance, Push), each facing your eyes (Raise).
 //   M is any type with a float m[3][4] (vr::HmdMatrix34_t in vrrecentre.cpp). Header only, no OpenVR, so
 // its test runs anywhere (screens/tests/recentre-test.cpp).
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -90,6 +92,52 @@ M From(const Lead<M> &lead, const M &head, const std::vector<M> &centres) {
 template <class M>
 M Step(const Lead<M> &lead, const M &head, const std::vector<M> &centres) {
     return posemath::Mul(LevelHead(head), posemath::Inverse(From(lead, head, centres)));
+}
+
+// After the step: how far everything goes up (metres, down negative) so the panels you see, `centres` (where
+// the step put them), have their mean height at your eyes (user, 2026-12-30: "Upon recentering I would like
+// the screens to be repositioned such that their mean height equals the eye height reported. This will adjust
+// the whole arrangement up or down while retaining relative displacement from eye height"). None seen, 0.
+template <class M>
+double Lift(const std::vector<M> &centres, const M &head) {
+    if (centres.empty()) return 0;
+    double y = 0;
+    for (const M &c : centres) y += c.m[1][3];
+    return head.m[1][3] - y / centres.size();
+}
+
+// How far from your eyes a panel w x h metres fills `fill` of the view, `hfov` wide and `vfov` tall (radians):
+// whichever of its width and height reaches that first (user, 2026-12-30: the main screen should "subtend an
+// angle ~5% under the FOV horizontally or vertically (whichever ends up being the long direction)"; a reset that
+// kept how far it was left one carried overhead "a few inches from my face"; then 90% was "still too close for
+// comfort", and 60% looked like what was meant: SCREEN_RESET_FILL). Flat, seen square on.
+constexpr double kFill = 0.60;
+inline double FitDistance(double w, double h, double hfov, double vfov, double fill = kFill) {
+    return std::max(w / 2 / std::tan(fill * hfov / 2), h / 2 / std::tan(fill * vfov / 2));
+}
+
+// The level move (dx, dz) that puts `at` (a panel's centre) `dist` from your eyes on the floor's plane, along
+// the line from them to it (to straight ahead of you when it's right above or below: no line to go along).
+template <class M>
+void Push(const M &at, const M &head, double dist, double *dx, double *dz) {
+    double x = at.m[0][3] - head.m[0][3], z = at.m[2][3] - head.m[2][3];
+    double flat = std::hypot(x, z);
+    if (flat < kFlatM) {
+        const double yaw = YawOf(head);
+        x = -std::sin(yaw), z = -std::cos(yaw), flat = 1;   // (straight ahead: -Z turned by yaw)
+        *dx = head.m[0][3] + x * dist - at.m[0][3], *dz = head.m[2][3] + z * dist - at.m[2][3];
+        return;
+    }
+    *dx = x / flat * (dist - flat), *dz = z / flat * (dist - flat);
+}
+
+// Pose p (where the step put it) moved by (dx, dy, dz), its front pointing at your eyes, upright (user,
+// 2026-12-30: "After reset, the normal of the panel should point to the user's eye location"; a reset that kept
+// a screen's angle to you kept one it had picked up along the way, and it "came down practically edge-on").
+template <class M>
+M Raise(const M &p, double dx, double dy, double dz, const M &head) {
+    const double at[3] = {p.m[0][3] + dx, p.m[1][3] + dy, p.m[2][3] + dz};
+    return posemath::FacingPose(at, head);
 }
 
 }  // namespace recentre

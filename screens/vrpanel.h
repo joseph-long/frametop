@@ -563,6 +563,7 @@ uint64_t UniverseNow();
 // ---------------------------------------------------------------- vrrecentre.cpp's
 
 void RecentreCommand(const vrcmd::Cmd &c, char *reply, int size);
+extern double g_resetFill;   // SCREEN_RESET_FILL: a reset puts the main screen where it fills this % of the view
 
 // ---------------------------------------------------------------- vrarrangedfrom.cpp's
 

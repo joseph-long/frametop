@@ -101,6 +101,7 @@ To try it, tick **FrameSpace demo apps** in Frametop Installer, or answer yes wh
 | Turn on **Resolution Lock** in the grab bar menu | Drag any edge or corner, or use two fists, to resize the display. Text scales with it while the app keeps the same resolution and layout |
 | Sweep grab-bar laser across other controller's ring | Pin or unpin the panel to that wrist |
 | `Meta+Shift+R` | 3-second countdown, then recenter all room panels around your current pose |
+| Hold the Steam button (SteamVR recenter) | Recenter SteamVR, and the room panels with it, with no countdown |
 | `Meta+Space` | Open **frunner** to search and launch apps, profiles, remote displays, and custom commands ([docs/frunner.md](docs/frunner.md)) |
 | `Meta+Shift+F` (or title bar float button) | Float the focused window into its own VR panel, or dock it back |
 | `Meta+Alt+Tab` / `Meta+Alt+Shift+Tab` | Spin panels around you like a lazy susan |

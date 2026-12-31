@@ -10,16 +10,34 @@
 #include "vrpanel.h"
 #include "recentre.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <string>
 #include <vector>
 
 namespace ftvr {
+
+double g_resetFill = recentre::kFill * 100;
 
 namespace {
 bool Free(int i, const Screen &s) { return s.glueTo < 0 && (!s.floating || s.floatOn) && !HeldElsewhere(s, i); }
 bool InRoom(int i, const Screen &s) { return s.pinned == kNone && Free(i, s); }
 bool InView(int i, const Screen &s) { return s.pinned == vr::k_unTrackedDeviceIndex_Hmd && Free(i, s); }
+
+// The view both eyes see, measured from its middle out to its nearest edge (radians): (wide, tall). SteamVR's
+// raw projection per eye; with none (no headset), the Frame's about 100 x 100 degrees.
+void ViewFov(double *hfov, double *vfov) {
+    double h = 1e9, v = 1e9;
+    for (const vr::EVREye eye : {vr::Eye_Left, vr::Eye_Right}) {
+        float l = 0, r = 0, t = 0, b = 0;
+        vr::VRSystem()->GetProjectionRaw(eye, &l, &r, &t, &b);   // (tangents: left and top negative)
+        h = std::min(h, 2 * std::atan(std::min(std::fabs(double(l)), std::fabs(double(r)))));
+        v = std::min(v, 2 * std::atan(std::min(std::fabs(double(t)), std::fabs(double(b)))));
+    }
+    if (!(h > 0.3 && h < 3) || !(v > 0.3 && v < 3)) h = v = 100 * M_PI / 180;
+    *hfov = h, *vfov = v;
+}
 
 double FromHead(const Screen &s, const Mat &head) {
     return std::hypot(s.pose.m[0][3] - head.m[0][3], s.pose.m[1][3] - head.m[1][3], s.pose.m[2][3] - head.m[2][3]);
@@ -68,18 +86,32 @@ void RecentreCommand(const vrcmd::Cmd &c, char *reply, int size) {
         for (const auto &[i, s] : g_screens)
             if (s.visible && InRoom(i, s) && !s.from.unplaced) seen.push_back(s.pose);
         const Mat unplaced = recentre::LevelHead(head);   // (made round the floor's middle: the same round you)
-        const Mat step = l.from.unplaced ? unplaced : recentre::Step(by, head, seen);
+        Mat step = l.from.unplaced ? unplaced : recentre::Step(by, head, seen);
+        // ...then up or down, all together, so what you see is on average at your eyes; toward you or away, so
+        // the lead fills SCREEN_RESET_FILL of your view; each panel facing your eyes (Raise)
+        double lift = 0, dx = 0, dz = 0, fit = 0;
+        if (!l.from.unplaced) {
+            std::vector<Mat> after;
+            for (const Mat &v : seen) after.push_back(Mul(step, v));
+            lift = recentre::Lift(after, head);
+            double hfov, vfov;
+            ViewFov(&hfov, &vfov);
+            fit = recentre::FitDistance(l.metres, l.heightMetres(), hfov, vfov, g_resetFill / 100);
+            recentre::Push(Mul(step, l.pose), head, fit, &dx, &dz);
+        }
         for (auto &[i, s] : g_screens) {
             if (!InRoom(i, s)) continue;
             SpinForget(i);   // (turning round where you were: it stays where this puts it)
-            SetAbsolute(s, Mul(s.from.unplaced ? unplaced : step, s.pose), UniverseNow());
+            SetAbsolute(s, s.from.unplaced ? Mul(unplaced, s.pose) : recentre::Raise(Mul(step, s.pose), dx, lift, dz, head), UniverseNow());
             s.from = here;
             ++moved;
         }
+        step.m[0][3] += float(dx), step.m[1][3] += float(lift), step.m[2][3] += float(dz);   // (the places kept for later: with the rest)
         StepPlaces(step, &here);
-        std::printf("recentred by screen %d: %d panel(s) moved %.2f m, turned %.0f degrees\n", lead + 1, moved,
+        std::printf("recentred by screen %d: %d panel(s) moved %.2f m, turned %.0f degrees%s\n", lead + 1, moved,
                     std::hypot(l.pose.m[0][3] - by.pose.m[0][3], l.pose.m[1][3] - by.pose.m[1][3], l.pose.m[2][3] - by.pose.m[2][3]),
-                    recentre::YawOf(step) * 180 / M_PI);
+                    recentre::YawOf(step) * 180 / M_PI, fit > 0 ? (", " + std::to_string(int(std::lround(lift * 100))) + " cm up (their mean height at your eyes), " +
+                    std::to_string(fit).substr(0, 4) + " m away (filling " + std::to_string(int(std::lround(g_resetFill))) + "% of your view)").c_str() : "");
     }
     for (const int i : viewed) {
         Screen &s = g_screens.at(i);

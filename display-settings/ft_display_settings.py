@@ -1304,6 +1304,26 @@ class Backend(QObject):
             layout["preset"][key] = value
         self._edit_layout(edit)
 
+    # --- SteamVR's recenter (SCREEN_RECENTER_FOLLOW; ft-screens takes it live, "handsetting") ---
+    # On: holding the Steam button to recenter also runs the layout's reset, with no countdown, so the
+    # main screen comes in front of you. Off: SteamVR's recenter alone.
+    @Property(bool, notify=changed)
+    def recenterFollow(self):
+        return ft_layout.read_conf().get("SCREEN_RECENTER_FOLLOW", "1") != "0"
+
+    @Slot(bool)
+    def setRecenterFollow(self, on):
+        self._setBar("SCREEN_RECENTER_FOLLOW", "1" if on else "0")
+
+    # How far a reset puts the main screen: where it fills this % of the view (SCREEN_RESET_FILL, 30-95).
+    @Property(float, notify=changed)
+    def resetFill(self):
+        return self._barNumber("SCREEN_RESET_FILL", 60, 30, 95)
+
+    @Slot(float)
+    def setResetFill(self, percent):
+        self._setBarNumber("SCREEN_RESET_FILL", round(percent), 60, 30, 95)
+
     @Slot(bool)
     def setAuto(self, on):
         self._edit_layout(lambda l: l.__setitem__("auto", bool(on)))
